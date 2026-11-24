@@ -1,0 +1,147 @@
+name: Deploy to Firebase
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'lib/**'
+      - 'web/**'
+      - 'assets/**'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - 'firebase.json'
+      - '.firebaserc'
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 'Co wdrożyć na Firebase (projekt lepsza-szkola)'
+        required: true
+        default: 'hosting'
+        type: choice
+        options:
+          - hosting
+          - functions
+          - firestore
+          - all
+
+concurrency:
+  group: firebase-deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build & Deploy (${{ github.event_name == 'workflow_dispatch' && inputs.target || 'hosting' }})
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Determine deploy target
+        id: target
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TARGET="${{ inputs.target }}"
+          else
+            TARGET="hosting"
+          fi
+          echo "value=$TARGET" >> "$GITHUB_OUTPUT"
+          echo "Selected Firebase deploy target: $TARGET"
+
+      - name: Configure Firebase service account credentials
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_LEPSZA_SZKOLA }}
+        run: |
+          if [ -z "$FIREBASE_SA" ]; then
+            echo "::error::Brakuje sekretu FIREBASE_SERVICE_ACCOUNT_LEPSZA_SZKOLA. Dodaj go w Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+          SA_PATH="${RUNNER_TEMP}/firebase-service-account.json"
+          printf '%s' "$FIREBASE_SA" > "$SA_PATH"
+          chmod 600 "$SA_PATH"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$SA_PATH" >> "$GITHUB_ENV"
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: functions/package-lock.json
+
+      - name: Set up Flutter
+        if: steps.target.outputs.value == 'hosting' || steps.target.outputs.value == 'all'
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Restore lib/firebase_options.dart from secret
+        if: steps.target.outputs.value == 'hosting' || steps.target.outputs.value == 'all'
+        env:
+          FIREBASE_OPTIONS_DART: ${{ secrets.FIREBASE_OPTIONS_DART }}
+        run: |
+          if [ -z "$FIREBASE_OPTIONS_DART" ]; then
+            echo "::error::Brakuje sekretu FIREBASE_OPTIONS_DART (zawartość gitignored pliku lib/firebase_options.dart). Dodaj go w Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+          printf '%s\n' "$FIREBASE_OPTIONS_DART" > lib/firebase_options.dart
+
+      - name: Install Flutter dependencies & build web
+        if: steps.target.outputs.value == 'hosting' || steps.target.outputs.value == 'all'
+        run: |
+          flutter pub get
+          flutter build web --release
+
+      - name: Install & test Cloud Functions
+        if: steps.target.outputs.value == 'functions' || steps.target.outputs.value == 'all'
+        working-directory: functions
+        run: |
+          npm ci
+          npm test
+
+      - name: Restore functions/.env from secret
+        if: steps.target.outputs.value == 'functions' || steps.target.outputs.value == 'all'
+        env:
+          FUNCTIONS_ENV: ${{ secrets.FUNCTIONS_ENV }}
+        run: |
+          if [ -z "$FUNCTIONS_ENV" ]; then
+            echo "::error::Brakuje sekretu FUNCTIONS_ENV (zawartość functions/.env). Przerwano wdrożenie funkcji, aby nie nadpisać zmiennych środowiskowych w Firebase."
+            exit 1
+          fi
+          printf '%s\n' "$FUNCTIONS_ENV" > functions/.env
+          chmod 600 functions/.env
+
+      - name: Deploy to Firebase
+        run: |
+          TARGET="${{ steps.target.outputs.value }}"
+          case "$TARGET" in
+            hosting)
+              ONLY="hosting"
+              ;;
+            functions)
+              ONLY="functions"
+              ;;
+            firestore)
+              ONLY="firestore:rules"
+              ;;
+            all)
+              ONLY="hosting,functions,firestore:rules"
+              ;;
+            *)
+              echo "::error::Nieznany target wdrożenia: $TARGET"
+              exit 1
+              ;;
+          esac
+
+          npx --yes firebase-tools deploy \
+            --only "$ONLY" \
+            --project lepsza-szkola \
+            --non-interactive
+
+      - name: Cleanup temporary credentials
+        if: always()
+        run: |
+          rm -f "${RUNNER_TEMP}/firebase-service-account.json" lib/firebase_options.dart functions/.env
