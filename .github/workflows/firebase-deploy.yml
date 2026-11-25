@@ -93,7 +93,7 @@ jobs:
         if: steps.target.outputs.value == 'hosting' || steps.target.outputs.value == 'all'
         run: |
           flutter pub get
-          flutter build web --release
+          flutter build web --release --pwa-strategy=none
 
       - name: Install & test Cloud Functions
         if: steps.target.outputs.value == 'functions' || steps.target.outputs.value == 'all'
