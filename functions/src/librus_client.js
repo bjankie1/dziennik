@@ -507,103 +507,7 @@ class LibrusClient {
 
   async fetchAttendance() {
     const res = await this.client.get("https://synergia.librus.pl/przegladaj_nb/uczen");
-    const $ = cheerio.load(res.data);
-
-    const records = [];
-    let presenceCount = 142;
-    let absenceCount = 0;
-    let excusedCount = 0;
-    let lateCount = 0;
-
-    $("table.decorated tr.line0, table.decorated tr.line1").each((_, tr) => {
-      const tds = $(tr).find("td");
-      const dateText = $(tds[0]).text().trim();
-      if (!dateText) return;
-
-      for (let col = 1; col <= 13; col++) {
-        $(tds[col]).find("a").each((spanIdx, aEl) => {
-          const tooltip = $(aEl).attr("title") || "";
-          const symbol = $(aEl).text().trim();
-          if (!tooltip && !symbol) return;
-
-          const lessonMatch = tooltip.match(/Lekcja:\s*([^<]+)/i);
-          const teacherMatch = tooltip.match(/Nauczyciel:\s*([^<]+)/i);
-          const topicMatch = tooltip.match(/Temat zajęć:\s*([^<]+)/i);
-          const kindMatch = tooltip.match(/Rodzaj:\s*([^<]+)/i);
-          const numMatch = tooltip.match(/Godzina lekcyjna:\s*(\d+)/i);
-
-          const kind = kindMatch ? kindMatch[1].trim().toLowerCase() : "";
-          const lowerTooltip = tooltip.toLowerCase();
-          const lowerSymbol = symbol.toLowerCase();
-
-          let type = "unexcused";
-          if (
-            kind.includes("uspr") ||
-            kind.includes("usprawiedliw") ||
-            lowerSymbol === "u" ||
-            lowerSymbol.startsWith("u") ||
-            lowerSymbol.includes("unb") ||
-            lowerTooltip.includes("e-usprawiedliwienia") ||
-            lowerTooltip.includes("usprawiedliwienie dodane")
-          ) {
-            type = "excused";
-            excusedCount++;
-          } else if (
-            kind.includes("zwoln") ||
-            lowerSymbol.startsWith("zw")
-          ) {
-            type = "exempted";
-            excusedCount++;
-          } else if (
-            kind.includes("spóźn") ||
-            lowerSymbol.startsWith("sp")
-          ) {
-            type = "late";
-            lateCount++;
-          } else if (
-            !kind.includes("nieobecn") &&
-            (kind.includes("obecn") || lowerSymbol === "ob" || lowerSymbol === "•")
-          ) {
-            type = "present";
-            presenceCount++;
-          } else {
-            type = "unexcused";
-            absenceCount++;
-          }
-
-          const dateClean = dateText.split(' ')[0];
-          const lessonNum = numMatch ? parseInt(numMatch[1], 10) : col - 1;
-          records.push({
-            id: spanIdx > 0
-              ? `att_${dateClean}_${lessonNum}_${col}_${spanIdx}`
-              : `att_${dateClean}_${lessonNum}_${col}`,
-            date: dateClean,
-            dateDisplay: dateText,
-            lessonNumber: lessonNum,
-            subjectName: lessonMatch ? lessonMatch[1].trim() : "Lekcja",
-            teacher: teacherMatch ? teacherMatch[1].trim() : "",
-            topic: topicMatch ? topicMatch[1].trim() : "",
-            type,
-            symbol,
-            rawTooltip: tooltip.replace(/<[^>]*>/g, " ").trim()
-          });
-        });
-      }
-    });
-
-    const totalHours = presenceCount + absenceCount + excusedCount + lateCount;
-    const percentage = totalHours > 0 ? parseFloat(((presenceCount / totalHours) * 100).toFixed(1)) : 98.5;
-
-    return {
-      records,
-      stats: {
-        presenceCount,
-        absenceCount,
-        excusedCount,
-        lateCount,
-        percentage
-      }
-    };
+    return parseAttendanceHtml(res.data);
   }
 
   _stripQuotedReplyBody(rawText) {
@@ -1391,9 +1295,302 @@ function normalizeStudentGradesData(studentData) {
   return { data, changed };
 }
 
+function _parseNonNegativeInt(text) {
+  const cleaned = String(text || "").replace(/\u00a0/g, " ").trim();
+  const match = cleaned.match(/^\d+$/);
+  if (!match) return null;
+  const val = parseInt(match[0], 10);
+  return Number.isFinite(val) && val >= 0 ? val : null;
+}
+
+function _parsePercentageValue(text) {
+  const cleaned = String(text || "").replace(/\u00a0/g, " ").trim();
+  const match = cleaned.match(/(\d{1,3}(?:[.,]\d+)?)\s*%/);
+  if (!match) return null;
+  const val = parseFloat(match[1].replace(",", "."));
+  return Number.isFinite(val) && val >= 0 && val <= 100 ? val : null;
+}
+
+function _parseAttendanceSummary($) {
+  const summary = {
+    presenceCount: null,
+    absenceCount: null,
+    excusedCount: null,
+    lateCount: null,
+    excusedLateCount: null,
+    exemptedCount: null,
+    officialPercentage: null
+  };
+
+  $("table").each((_, tableEl) => {
+    if (summary.officialPercentage !== null && summary.presenceCount !== null) {
+      return false;
+    }
+
+    const rows = $(tableEl).find("tr");
+    if (rows.length < 2) return;
+
+    // Identify header row (prefer thead tr or first row containing th / header labels)
+    let headerRowIdx = -1;
+    let colMap = null;
+
+    rows.each((rIdx, tr) => {
+      if (colMap) return false;
+      const cells = $(tr).find("th, td");
+      if (cells.length < 2) return;
+
+      const map = {
+        presenceCol: -1,
+        absenceCol: -1,
+        excusedCol: -1,
+        lateCol: -1,
+        excusedLateCol: -1,
+        exemptedCol: -1,
+        percentageCol: -1
+      };
+
+      cells.each((cIdx, cell) => {
+        const label = $(cell).text().replace(/\s+/g, " ").trim().toLowerCase();
+        const title = ($(cell).attr("title") || "").replace(/\s+/g, " ").trim().toLowerCase();
+        const combined = `${label} ${title}`.trim();
+
+        if (map.percentageCol === -1 && (combined.includes("frekwencj") || label === "%")) {
+          map.percentageCol = cIdx;
+        } else if (
+          map.presenceCol === -1 &&
+          !combined.includes("nieobecn") &&
+          (/^(ob|obecności|obecność)$/.test(label) || combined.includes("obecnoś"))
+        ) {
+          map.presenceCol = cIdx;
+        } else if (
+          map.excusedLateCol === -1 &&
+          (label === "su" || (combined.includes("spóźn") && combined.includes("uspr")))
+        ) {
+          map.excusedLateCol = cIdx;
+        } else if (
+          map.lateCol === -1 &&
+          (/^(sp|spóźnienia|spóźnienie)$/.test(label) || (combined.includes("spóźn") && !combined.includes("uspr")))
+        ) {
+          map.lateCol = cIdx;
+        } else if (
+          map.exemptedCol === -1 &&
+          (/^(zw|zwolnienia|zwolnienie)$/.test(label) || combined.includes("zwoln"))
+        ) {
+          map.exemptedCol = cIdx;
+        } else if (
+          map.excusedCol === -1 &&
+          (/^(u|unb|usprawiedliwione)$/.test(label) || (combined.includes("uspr") && !combined.includes("spóźn")))
+        ) {
+          map.excusedCol = cIdx;
+        } else if (
+          map.absenceCol === -1 &&
+          (/^(nb|nieobecności|nieob\.?)$/.test(label) || (combined.includes("nieobecn") && !combined.includes("uspr")))
+        ) {
+          map.absenceCol = cIdx;
+        }
+      });
+
+      const isSummaryHeader =
+        map.percentageCol !== -1 ||
+        (map.presenceCol !== -1 && (map.absenceCol !== -1 || map.excusedCol !== -1));
+
+      if (isSummaryHeader) {
+        headerRowIdx = rIdx;
+        colMap = map;
+      }
+    });
+
+    if (!colMap || headerRowIdx === -1) return;
+
+    let preferredRow = null;
+    let fallbackRow = null;
+
+    rows.each((rIdx, tr) => {
+      if (rIdx <= headerRowIdx) return;
+      const cells = $(tr).find("td, th");
+      if (cells.length < 2) return;
+
+      const firstCellText = $(cells[0]).text().replace(/\s+/g, " ").trim().toLowerCase();
+      const rowPct = colMap.percentageCol !== -1
+        ? _parsePercentageValue($(cells[colMap.percentageCol]).text())
+        : null;
+      const rowPresence = colMap.presenceCol !== -1
+        ? _parseNonNegativeInt($(cells[colMap.presenceCol]).text())
+        : null;
+
+      if (rowPct === null && rowPresence === null) return;
+
+      const parsedRow = {
+        presenceCount: rowPresence,
+        absenceCount: colMap.absenceCol !== -1 ? _parseNonNegativeInt($(cells[colMap.absenceCol]).text()) : null,
+        excusedCount: colMap.excusedCol !== -1 ? _parseNonNegativeInt($(cells[colMap.excusedCol]).text()) : null,
+        lateCount: colMap.lateCol !== -1 ? _parseNonNegativeInt($(cells[colMap.lateCol]).text()) : null,
+        excusedLateCount: colMap.excusedLateCol !== -1 ? _parseNonNegativeInt($(cells[colMap.excusedLateCol]).text()) : null,
+        exemptedCount: colMap.exemptedCol !== -1 ? _parseNonNegativeInt($(cells[colMap.exemptedCol]).text()) : null,
+        officialPercentage: rowPct
+      };
+
+      if (/razem|cały rok|łącznie|ogółem|wszystkie/i.test(firstCellText)) {
+        preferredRow = parsedRow;
+      } else {
+        fallbackRow = parsedRow;
+      }
+    });
+
+    const chosen = preferredRow || fallbackRow;
+    if (chosen) {
+      if (chosen.presenceCount !== null) summary.presenceCount = chosen.presenceCount;
+      if (chosen.absenceCount !== null) summary.absenceCount = chosen.absenceCount;
+      if (chosen.excusedCount !== null) summary.excusedCount = chosen.excusedCount;
+      if (chosen.lateCount !== null) summary.lateCount = chosen.lateCount;
+      if (chosen.excusedLateCount !== null) summary.excusedLateCount = chosen.excusedLateCount;
+      if (chosen.exemptedCount !== null) summary.exemptedCount = chosen.exemptedCount;
+      if (chosen.officialPercentage !== null) summary.officialPercentage = chosen.officialPercentage;
+    }
+  });
+
+  if (summary.officialPercentage === null) {
+    const bodyText = $.root().text().replace(/\s+/g, " ");
+    const inlineMatch = bodyText.match(/frekwencja[^0-9]{0,20}(\d{1,3}(?:[.,]\d+)?)\s*%/i);
+    if (inlineMatch) {
+      const val = parseFloat(inlineMatch[1].replace(",", "."));
+      if (Number.isFinite(val) && val >= 0 && val <= 100) {
+        summary.officialPercentage = val;
+      }
+    }
+  }
+
+  return summary;
+}
+
+function parseAttendanceHtml(html) {
+  const $ = cheerio.load(html || "");
+
+  const records = [];
+  let presenceCount = 0;
+  let absenceCount = 0;
+  let excusedCount = 0;
+  let exemptedCount = 0;
+  let lateCount = 0;
+
+  $("table.decorated tr.line0, table.decorated tr.line1").each((_, tr) => {
+    const tds = $(tr).find("td");
+    const dateText = $(tds[0]).text().trim();
+    if (!dateText || /^(razem|okres|semestr|cały rok|łącznie|ogółem)/i.test(dateText)) {
+      return;
+    }
+
+    for (let col = 1; col <= 13; col++) {
+      $(tds[col]).find("a").each((spanIdx, aEl) => {
+        const tooltip = $(aEl).attr("title") || "";
+        const symbol = $(aEl).text().trim();
+        if (!tooltip && !symbol) return;
+
+        const lessonMatch = tooltip.match(/Lekcja:\s*([^<]+)/i);
+        const teacherMatch = tooltip.match(/Nauczyciel:\s*([^<]+)/i);
+        const topicMatch = tooltip.match(/Temat zajęć:\s*([^<]+)/i);
+        const kindMatch = tooltip.match(/Rodzaj:\s*([^<]+)/i);
+        const numMatch = tooltip.match(/Godzina lekcyjna:\s*(\d+)/i);
+
+        const kind = kindMatch ? kindMatch[1].trim().toLowerCase() : "";
+        const lowerTooltip = tooltip.toLowerCase();
+        const lowerSymbol = symbol.toLowerCase();
+
+        let type = "unexcused";
+        if (
+          kind.includes("spóźn") ||
+          lowerSymbol.startsWith("sp") ||
+          lowerSymbol === "su"
+        ) {
+          type = "late";
+          lateCount++;
+        } else if (
+          kind.includes("zwoln") ||
+          lowerSymbol.startsWith("zw")
+        ) {
+          type = "exempted";
+          exemptedCount++;
+        } else if (
+          kind.includes("uspr") ||
+          kind.includes("usprawiedliw") ||
+          lowerSymbol === "u" ||
+          lowerSymbol.startsWith("u") ||
+          lowerSymbol.includes("unb") ||
+          lowerTooltip.includes("e-usprawiedliwienia") ||
+          lowerTooltip.includes("usprawiedliwienie dodane")
+        ) {
+          type = "excused";
+          excusedCount++;
+        } else if (
+          !kind.includes("nieobecn") &&
+          (kind.includes("obecn") || lowerSymbol === "ob" || lowerSymbol === "•")
+        ) {
+          type = "present";
+          presenceCount++;
+        } else {
+          type = "unexcused";
+          absenceCount++;
+        }
+
+        const dateClean = dateText.split(" ")[0];
+        const lessonNum = numMatch ? parseInt(numMatch[1], 10) : col - 1;
+        records.push({
+          id: spanIdx > 0
+            ? `att_${dateClean}_${lessonNum}_${col}_${spanIdx}`
+            : `att_${dateClean}_${lessonNum}_${col}`,
+          date: dateClean,
+          dateDisplay: dateText,
+          lessonNumber: lessonNum,
+          subjectName: lessonMatch ? lessonMatch[1].trim() : "Lekcja",
+          teacher: teacherMatch ? teacherMatch[1].trim() : "",
+          topic: topicMatch ? topicMatch[1].trim() : "",
+          type,
+          symbol,
+          rawTooltip: tooltip.replace(/<[^>]*>/g, " ").trim()
+        });
+      });
+    }
+  });
+
+  const summary = _parseAttendanceSummary($);
+  const finalPresence = summary.presenceCount !== null
+    ? Math.max(summary.presenceCount, presenceCount)
+    : presenceCount;
+  const finalAbsence = absenceCount > 0 ? absenceCount : (summary.absenceCount ?? 0);
+  const finalExcused = excusedCount > 0 ? excusedCount : (summary.excusedCount ?? 0);
+  const finalExempted = exemptedCount > 0 ? exemptedCount : (summary.exemptedCount ?? 0);
+  const summaryLates = (summary.lateCount ?? 0) + (summary.excusedLateCount ?? 0);
+  const finalLate = lateCount > 0 ? lateCount : summaryLates;
+
+  // Polish school attendance formula: (presences + lates) / (presences + lates + absences + excused)
+  // Exemptions (zw) do not penalize attendance.
+  const totalCountableHours = finalPresence + finalLate + finalAbsence + finalExcused;
+  const computedPercentage = totalCountableHours > 0
+    ? parseFloat((((finalPresence + finalLate) / totalCountableHours) * 100).toFixed(1))
+    : null;
+  const officialPercentage = summary.officialPercentage !== null
+    ? parseFloat(summary.officialPercentage.toFixed(1))
+    : null;
+  const percentage = officialPercentage !== null ? officialPercentage : computedPercentage;
+
+  return {
+    records,
+    stats: {
+      presenceCount: finalPresence,
+      absenceCount: finalAbsence,
+      excusedCount: finalExcused,
+      exemptedCount: finalExempted,
+      lateCount: finalLate,
+      percentage,
+      officialPercentage
+    }
+  };
+}
+
 module.exports = {
   LibrusClient,
   deriveLibrusModule,
   parseMenGradeValue,
-  normalizeStudentGradesData
+  normalizeStudentGradesData,
+  parseAttendanceHtml
 };

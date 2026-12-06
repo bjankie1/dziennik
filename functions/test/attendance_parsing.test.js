@@ -1,91 +1,8 @@
 const { describe, it } = require("node:test");
 const assert = require("node:assert");
-const cheerio = require("cheerio");
+const { parseAttendanceHtml } = require("../src/librus_client");
 
 describe("Attendance Parsing & Reconciliation", () => {
-  function parseHtmlAttendance(html) {
-    const $ = cheerio.load(html);
-    const records = [];
-    let presenceCount = 142;
-    let absenceCount = 0;
-    let excusedCount = 0;
-    let lateCount = 0;
-
-    $("table.decorated tr.line0, table.decorated tr.line1").each((_, tr) => {
-      const tds = $(tr).find("td");
-      const dateText = $(tds[0]).text().trim();
-      if (!dateText) return;
-
-      for (let col = 1; col <= 13; col++) {
-        $(tds[col]).find("a").each((_, aEl) => {
-          const tooltip = $(aEl).attr("title") || "";
-          const symbol = $(aEl).text().trim();
-          if (!tooltip && !symbol) return;
-
-          const lessonMatch = tooltip.match(/Lekcja:\s*([^<]+)/i);
-          const teacherMatch = tooltip.match(/Nauczyciel:\s*([^<]+)/i);
-          const topicMatch = tooltip.match(/Temat zajęć:\s*([^<]+)/i);
-          const kindMatch = tooltip.match(/Rodzaj:\s*([^<]+)/i);
-          const numMatch = tooltip.match(/Godzina lekcyjna:\s*(\d+)/i);
-
-          const kind = kindMatch ? kindMatch[1].trim().toLowerCase() : "";
-          const lowerTooltip = tooltip.toLowerCase();
-          const lowerSymbol = symbol.toLowerCase();
-
-          let type = "unexcused";
-          if (
-            kind.includes("uspr") ||
-            kind.includes("usprawiedliw") ||
-            lowerSymbol === "u" ||
-            lowerSymbol.startsWith("u") ||
-            lowerSymbol.includes("unb") ||
-            lowerTooltip.includes("e-usprawiedliwienia") ||
-            lowerTooltip.includes("usprawiedliwienie dodane")
-          ) {
-            type = "excused";
-            excusedCount++;
-          } else if (
-            kind.includes("zwoln") ||
-            lowerSymbol.startsWith("zw")
-          ) {
-            type = "exempted";
-            excusedCount++;
-          } else if (
-            kind.includes("spóźn") ||
-            lowerSymbol.startsWith("sp")
-          ) {
-            type = "late";
-            lateCount++;
-          } else if (
-            !kind.includes("nieobecn") &&
-            (kind.includes("obecn") || lowerSymbol === "ob" || lowerSymbol === "•")
-          ) {
-            type = "present";
-            presenceCount++;
-          } else {
-            type = "unexcused";
-            absenceCount++;
-          }
-
-          records.push({
-            id: `att_${dateText.split(' ')[0]}_${col}_${records.length}`,
-            date: dateText.split(' ')[0],
-            dateDisplay: dateText,
-            lessonNumber: numMatch ? parseInt(numMatch[1], 10) : col - 1,
-            subjectName: lessonMatch ? lessonMatch[1].trim() : "Lekcja",
-            teacher: teacherMatch ? teacherMatch[1].trim() : "",
-            topic: topicMatch ? topicMatch[1].trim() : "",
-            type,
-            symbol,
-            rawTooltip: tooltip.replace(/<[^>]*>/g, " ").trim()
-          });
-        });
-      }
-    });
-
-    return { records, stats: { presenceCount, absenceCount, excusedCount, lateCount } };
-  }
-
   function reconcileAttendanceWithJustifications(records, stats, justList) {
     if (!Array.isArray(justList) || justList.length === 0) return;
     records.forEach(rec => {
@@ -120,7 +37,7 @@ describe("Attendance Parsing & Reconciliation", () => {
     });
   }
 
-  it("should correctly classify 'nieobecność uspr.' with unb symbol as excused", () => {
+  it("should correctly classify 'nieobecność uspr.' with unb symbol as excused without fake 142 baseline", () => {
     const html = `
       <table class="decorated">
         <tr class="line0">
@@ -132,50 +49,131 @@ describe("Attendance Parsing & Reconciliation", () => {
         </tr>
       </table>
     `;
-    const res = parseHtmlAttendance(html);
+    const res = parseAttendanceHtml(html);
     assert.strictEqual(res.records.length, 1);
     assert.strictEqual(res.records[0].type, "excused");
     assert.strictEqual(res.records[0].lessonNumber, 2);
     assert.strictEqual(res.records[0].symbol, "unb");
+    assert.strictEqual(res.stats.presenceCount, 0);
     assert.strictEqual(res.stats.excusedCount, 1);
     assert.strictEqual(res.stats.absenceCount, 0);
+    assert.strictEqual(res.stats.exemptedCount, 0);
   });
 
-  it("should correctly classify 'zwolnienie' with zw symbol as exempted", () => {
+  it("should classify 'zwolnienie' (zw) as exempted and exclude it from attendance penalty", () => {
     const html = `
       <table class="decorated">
         <tr class="line1">
           <td>2026-09-18 (pt.)</td>
           <td>
-            <a title="Rodzaj: zwolnienie<br>Data: 2026-09-18 (pt.)<br>Lekcja: Zajęcia z wychowawcą<br>Godzina lekcyjna: 0">zw</a>
+            <a title="Rodzaj: obecność<br>Lekcja: Matematyka<br>Godzina lekcyjna: 1">ob</a>
+          </td>
+          <td>
+            <a title="Rodzaj: zwolnienie<br>Data: 2026-09-18 (pt.)<br>Lekcja: Zajęcia z wychowawcą<br>Godzina lekcyjna: 2">zw</a>
           </td>
         </tr>
       </table>
     `;
-    const res = parseHtmlAttendance(html);
-    assert.strictEqual(res.records.length, 1);
-    assert.strictEqual(res.records[0].type, "exempted");
-    assert.strictEqual(res.records[0].lessonNumber, 0);
-    assert.strictEqual(res.stats.excusedCount, 1);
+    const res = parseAttendanceHtml(html);
+    assert.strictEqual(res.records.length, 2);
+    assert.strictEqual(res.records[1].type, "exempted");
+    assert.strictEqual(res.records[1].lessonNumber, 2);
+    assert.strictEqual(res.stats.presenceCount, 1);
+    assert.strictEqual(res.stats.exemptedCount, 1);
+    assert.strictEqual(res.stats.excusedCount, 0);
     assert.strictEqual(res.stats.absenceCount, 0);
+    assert.strictEqual(res.stats.percentage, 100.0);
   });
 
-  it("should correctly classify 'nieobecność' with nb symbol as unexcused (not present)", () => {
+  it("should count lates (sp, su) as present in attendance percentage", () => {
+    const html = `
+      <table class="decorated">
+        <tr class="line0">
+          <td>2026-09-01 (wt.)</td>
+          <td><a title="Rodzaj: obecność<br>Lekcja: Fizyka<br>Godzina lekcyjna: 1">ob</a></td>
+          <td><a title="Rodzaj: spóźnienie<br>Lekcja: Matematyka<br>Godzina lekcyjna: 2">sp</a></td>
+          <td><a title="Rodzaj: spóźnienie usprawiedliwione<br>Lekcja: Polski<br>Godzina lekcyjna: 3">su</a></td>
+          <td><a title="Rodzaj: nieobecność<br>Lekcja: Historia<br>Godzina lekcyjna: 4">nb</a></td>
+        </tr>
+      </table>
+    `;
+    const res = parseAttendanceHtml(html);
+    assert.strictEqual(res.stats.presenceCount, 1);
+    assert.strictEqual(res.stats.lateCount, 2);
+    assert.strictEqual(res.stats.absenceCount, 1);
+    // (1 presence + 2 lates) / 4 total = 75.0%
+    assert.strictEqual(res.stats.percentage, 75.0);
+  });
+
+  it("should parse Librus summary table (Razem row with Polish comma decimal and presence count)", () => {
     const html = `
       <table class="decorated">
         <tr class="line0">
           <td>2026-09-01 (wt.)</td>
           <td>
-            <a title="Rodzaj: nieobecność<br>Data: 2026-09-01 (wt.)<br>Lekcja: Zajęcia z wychowawcą<br>Godzina lekcyjna: 3">nb</a>
+            <a title="Rodzaj: nieobecność<br>Data: 2026-09-01 (wt.)<br>Lekcja: Matematyka<br>Godzina lekcyjna: 3">nb</a>
           </td>
         </tr>
       </table>
+      <table class="decorated center">
+        <thead>
+          <tr>
+            <th>Okres</th>
+            <th>ob</th>
+            <th>nb</th>
+            <th>u</th>
+            <th>sp</th>
+            <th>zw</th>
+            <th>Frekwencja</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="line0">
+            <td>Okres 1</td>
+            <td>180</td>
+            <td>4</td>
+            <td>6</td>
+            <td>2</td>
+            <td>3</td>
+            <td>94,79%</td>
+          </tr>
+          <tr class="line1">
+            <td>Razem</td>
+            <td>310</td>
+            <td>8</td>
+            <td>12</td>
+            <td>5</td>
+            <td>4</td>
+            <td>94,03%</td>
+          </tr>
+        </tbody>
+      </table>
     `;
-    const res = parseHtmlAttendance(html);
+    const res = parseAttendanceHtml(html);
     assert.strictEqual(res.records.length, 1);
-    assert.strictEqual(res.records[0].type, "unexcused");
-    assert.strictEqual(res.records[0].lessonNumber, 3);
-    assert.strictEqual(res.stats.absenceCount, 1);
+    assert.strictEqual(res.stats.presenceCount, 310);
+    assert.strictEqual(res.stats.officialPercentage, 94.0);
+    assert.strictEqual(res.stats.percentage, 94.0);
+  });
+
+  it("should parse inline Frekwencja percentage when no structured summary table is present", () => {
+    const html = `
+      <div class="container-background">
+        <p>Podsumowanie: Frekwencja: 87,6%</p>
+      </div>
+    `;
+    const res = parseAttendanceHtml(html);
+    assert.strictEqual(res.stats.presenceCount, 0);
+    assert.strictEqual(res.stats.officialPercentage, 87.6);
+    assert.strictEqual(res.stats.percentage, 87.6);
+  });
+
+  it("should return null percentage when HTML has no attendance data at all", () => {
+    const res = parseAttendanceHtml("<html><body></body></html>");
+    assert.strictEqual(res.records.length, 0);
+    assert.strictEqual(res.stats.presenceCount, 0);
+    assert.strictEqual(res.stats.percentage, null);
+    assert.strictEqual(res.stats.officialPercentage, null);
   });
 
   it("should reconcile unexcused record with approved e-Usprawiedliwienie", () => {
