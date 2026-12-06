@@ -142,7 +142,9 @@ class DashboardMobileView extends ConsumerWidget {
                         ),
                         const SizedBox(width: 4),
                         Text(
-                          '${studentAsync.value?.attendancePercentage ?? 98.6}% Frekw.',
+                          ref.watch(attendanceSummaryProvider).hasData
+                              ? '${ref.watch(attendanceSummaryProvider).physicalPercentage.toStringAsFixed(1)}% Frekw.'
+                              : '${(studentAsync.value?.attendancePercentage ?? 0.0).toStringAsFixed(1)}% Frekw.',
                           style: const TextStyle(
                             color: AppColors.secondary,
                             fontWeight: FontWeight.bold,

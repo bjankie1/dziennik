@@ -298,22 +298,29 @@ class FirestoreAttendanceDataSource {
 
   Future<Map<String, dynamic>> getAttendanceStats() async {
     final data = await cacheManager.getStudentData();
-    if (data != null && data['attendanceStats'] is Map) {
+    if (data == null) {
+      return mockFallback.getAttendanceStats();
+    }
+    if (data['attendanceStats'] is Map) {
       final s = data['attendanceStats'] as Map<String, dynamic>;
       return {
-        'presenceCount': s['presenceCount'] ?? 142,
-        'absenceCount': s['absenceCount'] ?? 6,
-        'lateCount': s['lateCount'] ?? 2,
-        'excusedCount': s['excusedCount'] ?? 3,
-        'percentage': (s['percentage'] as num?)?.toDouble() ?? 94.2,
+        'presenceCount': (s['presenceCount'] as num?)?.toInt() ?? 0,
+        'absenceCount': (s['absenceCount'] as num?)?.toInt() ?? 0,
+        'lateCount': (s['lateCount'] as num?)?.toInt() ?? 0,
+        'excusedCount': (s['excusedCount'] as num?)?.toInt() ?? 0,
+        'exemptedCount': (s['exemptedCount'] as num?)?.toInt() ?? 0,
+        'percentage': (s['percentage'] as num?)?.toDouble(),
+        'officialPercentage': (s['officialPercentage'] as num?)?.toDouble(),
       };
     }
     return {
-      'presenceCount': 142,
-      'absenceCount': 6,
-      'lateCount': 2,
-      'excusedCount': 3,
-      'percentage': 94.2,
+      'presenceCount': 0,
+      'absenceCount': 0,
+      'lateCount': 0,
+      'excusedCount': 0,
+      'exemptedCount': 0,
+      'percentage': null,
+      'officialPercentage': null,
     };
   }
 

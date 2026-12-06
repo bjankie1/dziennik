@@ -8,6 +8,7 @@ import '../../domain/models/subject.dart';
 import '../../domain/models/grade.dart';
 import '../../domain/models/lesson_slot.dart';
 import '../../domain/models/attendance_record.dart';
+import '../../domain/models/attendance_summary.dart';
 import '../../domain/models/message_thread.dart';
 import '../../domain/models/teacher_contact.dart';
 import '../../domain/models/justification_request.dart';
@@ -263,6 +264,15 @@ final weeklyScheduleStatsProvider = Provider<WeeklyScheduleStats>((ref) {
 final attendanceStatsProvider = FutureProvider<Map<String, dynamic>>((ref) async {
   final repo = ref.watch(schoolRepositoryProvider);
   return repo.getAttendanceStats();
+});
+
+final attendanceSummaryProvider = Provider<AttendanceSummary>((ref) {
+  final attendanceAsync = ref.watch(attendanceProvider);
+  final statsAsync = ref.watch(attendanceStatsProvider);
+  return AttendanceSummary.compute(
+    records: attendanceAsync.value ?? const [],
+    stats: statsAsync.value,
+  );
 });
 
 final subjectsProvider = FutureProvider<List<Subject>>((ref) async {

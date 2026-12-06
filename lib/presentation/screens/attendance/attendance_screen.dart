@@ -40,7 +40,7 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
   @override
   Widget build(BuildContext context) {
     final attendanceAsync = ref.watch(attendanceProvider);
-    final statsAsync = ref.watch(attendanceStatsProvider);
+    final summary = ref.watch(attendanceSummaryProvider);
     final isStudent = ref.watch(
       appUserProvider.select((u) => u?.isStudent ?? false),
     );
@@ -65,41 +65,6 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
               r.justificationStatus == JustificationStatus.approved,
         )
         .toList();
-    final latesList = records
-        .where(
-          (r) =>
-              r.type == AttendanceType.late ||
-              r.type == AttendanceType.excusedLate,
-        )
-        .toList();
-
-    // Dokładne statystyki wyliczone z rzeczywistych rekordów i obecności z Librusa
-    final stats = statsAsync.value;
-    final int backendPresence = stats?['presenceCount'] ?? 142;
-    final int unexcusedCount = unexcused.length;
-    final int pendingCount = pendingList.length;
-    final int excusedCount = excusedList.length;
-    final int latesCount = latesList.isNotEmpty
-        ? latesList.length
-        : (stats?['lateCount'] ?? 2);
-    final int totalLessons =
-        backendPresence +
-        unexcusedCount +
-        pendingCount +
-        excusedCount +
-        latesCount;
-
-    // 1. Frekwencja fizyczna: obecności / wszystkie
-    final double physicalPercentage = totalLessons > 0
-        ? ((backendPresence + latesCount) / totalLessons) * 100
-        : (stats?['percentage'] as num?)?.toDouble() ?? 94.2;
-
-    // 2. Frekwencja rozliczona: obecności + usprawiedliwione / wszystkie
-    final double settledPercentage = totalLessons > 0
-        ? ((backendPresence + excusedCount + latesCount) / totalLessons) * 100
-        : 99.4;
-
-    final int totalAbsences = unexcusedCount + pendingCount + excusedCount;
 
     return Scaffold(
       backgroundColor: AppColors.slate50,
@@ -121,14 +86,14 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
 
               // 1. Karta Stanu Semestru (Dual Ring Bento Header)
               AttendanceSemesterKpiCard(
-                physicalPercentage: physicalPercentage,
-                settledPercentage: settledPercentage,
-                presence: backendPresence,
-                totalAbsences: totalAbsences,
-                lates: latesCount,
-                excused: excusedCount,
-                unexcusedCount: unexcusedCount,
-                totalLessons: totalLessons,
+                physicalPercentage: summary.physicalPercentage,
+                settledPercentage: summary.settledPercentage,
+                presence: summary.presenceCount,
+                totalAbsences: summary.totalAbsences,
+                lates: summary.latesCount,
+                excused: summary.excusedCount,
+                unexcusedCount: summary.unexcusedCount,
+                totalLessons: summary.totalLessons,
               ),
               const SizedBox(height: 14),
 

@@ -1,4 +1,5 @@
 import '../../../domain/models/attendance_record.dart';
+import '../../../domain/models/attendance_summary.dart';
 import '../../../domain/models/lesson_slot.dart';
 import '../../../domain/models/message_thread.dart';
 import '../../../domain/models/student_profile.dart';
@@ -50,7 +51,12 @@ class FirestoreScheduleDataSource {
     }
 
     final attStats = data['attendanceStats'] as Map<String, dynamic>?;
-    final attPct = (attStats?['percentage'] as num?)?.toDouble() ?? 98.6;
+    final attRecords = await attendanceDataSource.getAttendanceRecords();
+    final attSummary = AttendanceSummary.compute(
+      records: attRecords,
+      stats: attStats,
+    );
+    final attPct = attSummary.physicalPercentage;
 
     return StudentProfile(
       id: data['login'] ?? '',

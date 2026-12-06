@@ -39,7 +39,12 @@ class DashboardMetricsColumn extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final attendancePct = student?.attendancePercentage ?? 98.6;
+    final attendanceSummary = ref.watch(attendanceSummaryProvider);
+    final hasAttendanceData =
+        attendanceSummary.hasData || (student?.attendancePercentage ?? 0) > 0;
+    final attendancePct = attendanceSummary.hasData
+        ? attendanceSummary.physicalPercentage
+        : (student?.attendancePercentage ?? 0.0);
     final stats = ref.watch(gradesDistributionStatsProvider);
     final avgValue = stats.overallAverage > 0
         ? stats.overallAverage
@@ -303,23 +308,36 @@ class DashboardMetricsColumn extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Text(
-                    '${attendancePct.toStringAsFixed(1)}%',
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.secondary,
-                    ),
+                  Builder(
+                    builder: (_) {
+                      final statusColor = !hasAttendanceData
+                          ? AppColors.onSurfaceVariant
+                          : attendancePct >= 90.0
+                              ? AppColors.secondary
+                              : attendancePct >= 50.0
+                                  ? AppColors.tertiary
+                                  : AppColors.error;
+                      return Text(
+                        hasAttendanceData
+                            ? '${attendancePct.toStringAsFixed(1)}%'
+                            : '—%',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: statusColor,
+                        ),
+                      );
+                    },
                   ),
                 ],
               ),
               const SizedBox(height: 10),
-              const Wrap(
+              Wrap(
                 alignment: WrapAlignment.spaceBetween,
                 spacing: 8,
                 runSpacing: 4,
                 children: [
-                  Text(
+                  const Text(
                     'Wymóg min. 50%',
                     style: TextStyle(
                       fontSize: 11,
@@ -327,11 +345,23 @@ class DashboardMetricsColumn extends ConsumerWidget {
                     ),
                   ),
                   Text(
-                    'Cel roczny: 90% (Osiągnięty)',
+                    !hasAttendanceData
+                        ? 'Cel roczny: 90%'
+                        : attendancePct >= 90.0
+                            ? 'Cel roczny: 90% (Osiągnięty)'
+                            : attendancePct >= 50.0
+                                ? 'Cel roczny: 90% (Brakuje ${(90.0 - attendancePct).toStringAsFixed(1)}%)'
+                                : 'Poniżej wymogu min. 50%!',
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
-                      color: AppColors.secondary,
+                      color: !hasAttendanceData
+                          ? AppColors.onSurfaceVariant
+                          : attendancePct >= 90.0
+                              ? AppColors.secondary
+                              : attendancePct >= 50.0
+                                  ? AppColors.tertiary
+                                  : AppColors.error,
                     ),
                   ),
                 ],
@@ -341,17 +371,38 @@ class DashboardMetricsColumn extends ConsumerWidget {
                 borderRadius: BorderRadius.circular(6),
                 child: SizedBox(
                   height: 8,
-                  child: Row(
-                    children: [
-                      Expanded(
-                        flex: (attendancePct * 10).toInt(),
-                        child: Container(color: AppColors.secondary),
-                      ),
-                      Expanded(
-                        flex: ((100 - attendancePct) * 10).toInt(),
-                        child: Container(color: AppColors.error),
-                      ),
-                    ],
+                  child: Builder(
+                    builder: (_) {
+                      final clampedPct = hasAttendanceData
+                          ? attendancePct.clamp(0.0, 100.0)
+                          : 0.0;
+                      final presentFlex = (clampedPct * 10).round();
+                      final absentFlex = ((100.0 - clampedPct) * 10).round();
+                      return Row(
+                        children: [
+                          if (presentFlex > 0)
+                            Expanded(
+                              flex: presentFlex,
+                              child: Container(
+                                color: attendancePct >= 90.0
+                                    ? AppColors.secondary
+                                    : attendancePct >= 50.0
+                                        ? AppColors.tertiary
+                                        : AppColors.error,
+                              ),
+                            ),
+                          if (absentFlex > 0)
+                            Expanded(
+                              flex: absentFlex,
+                              child: Container(
+                                color: hasAttendanceData
+                                    ? AppColors.error
+                                    : AppColors.surfaceContainerHigh,
+                              ),
+                            ),
+                        ],
+                      );
+                    },
                   ),
                 ),
               ),
