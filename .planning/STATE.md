@@ -121,13 +121,14 @@ milestone_name: Dostęp Ucznia, Smart Zadania, Kalendarz & Powiadomienia
 | 261016-e8f | Słupki w histogramie ocen są rozjechane - powinny zaczynać się na tym samym poziomie | 2026-10-16 | 2a3a91f | [261016-e8f-s-upki-w-histogramie-ocen-s-rozjechane-c](./quick/261016-e8f-s-upki-w-histogramie-ocen-s-rozjechane-c/) |
 | 261028-a6e | Przeniesienie przycisku Czat & AI do górnego paska na mobile (AppHeader) oraz układ Wrap dla szybkich powodów usprawiedliwień w FloatingJustificationDock | 2026-10-28 | af75214 | [261028-a6e-przeniesienie-przycisku-czat-ai-do-g-rne](./quick/261028-a6e-przeniesienie-przycisku-czat-ai-do-g-rne/) |
 | 261125-p38 | Naprawa nieskończonej pętli przeładowań Service Workera i optymalizacja cache dla https://lepsza-szkola.web.app/frekwencja | 2026-11-25 | db03e4a | [261125-p38-strona-https-lepsza-szkola-web-app-frekw](./quick/261125-p38-strona-https-lepsza-szkola-web-app-frekw/) |
+| 261206-hzp | Naprawa liczenia frekwencji w scraperze Librusa (usunięcie stałej 142, parsowanie podsumowania, spóźnienia w liczniku) i ujednolicenie Pulpitu z ekranem Frekwencji | 2026-12-06 | 70f38c1 | [261206-hzp-fix-dashboard-and-librus-attendance-calc](./quick/261206-hzp-fix-dashboard-and-librus-attendance-calc/) |
 
 ## Session
 
 **Last session:** 2026-11-09T18:49:33.434Z
 **Stopped at:** Phase 29 UI-SPEC approved
 **Resume file:** .planning/phases/29-chcia-bym-mie-mo-liwo-usprawiedliwiania-nieobecno-ci-w-przys/29-UI-SPEC.md
-Last activity: 2026-10-28 - Completed quick task 261028-a6e: Przeniesienie przycisku Czat & AI do górnego paska na mobile (AppHeader) oraz układ Wrap dla szybkich powodów usprawiedliwień w FloatingJustificationDock
+Last activity: 2026-12-06 - Completed quick task 261206-hzp: Fix dashboard and Librus attendance calculation
 
 ## Current Position
 
@@ -136,7 +137,7 @@ Current Plan: Not started
 Total Plans in Phase: 1
 Next Phase: 19 (Raporty tygodniowe)
 Status: Phase complete — ready for verification
-Last activity: 2026-10-28 - Completed quick task 261028-a6e: Przeniesienie przycisku Czat & AI do górnego paska na mobile (AppHeader) oraz układ Wrap dla szybkich powodów usprawiedliwień w FloatingJustificationDock
+Last activity: 2026-12-06 - Completed quick task 261206-hzp: Fix dashboard and Librus attendance calculation
 
 ## Performance Metrics
 
