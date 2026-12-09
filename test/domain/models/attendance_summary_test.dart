@@ -105,5 +105,22 @@ void main() {
       expect(summary.physicalPercentage, closeTo(80.0, 0.01));
       expect(summary.settledPercentage, closeTo(90.0, 0.01));
     });
+
+    test('does not produce bogus ~2.8% when presenceCount is 0 and only absences/lates exist', () {
+      final records = [
+        _record(id: 'l1', type: AttendanceType.late),
+        _record(id: 'l2', type: AttendanceType.late),
+        for (int i = 0; i < 70; i++)
+          _record(id: 'a$i', type: AttendanceType.absent),
+      ];
+
+      final summary = AttendanceSummary.compute(
+        records: records,
+        stats: const {'presenceCount': 0, 'percentage': null},
+      );
+
+      expect(summary.hasData, isFalse);
+      expect(summary.physicalPercentage, 0.0);
+    });
   });
 }

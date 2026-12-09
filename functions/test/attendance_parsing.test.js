@@ -1,6 +1,6 @@
 const { describe, it } = require("node:test");
 const assert = require("node:assert");
-const { parseAttendanceHtml } = require("../src/librus_client");
+const { parseAttendanceHtml, computeGatewayAttendanceStats } = require("../src/librus_client");
 
 describe("Attendance Parsing & Reconciliation", () => {
   function reconcileAttendanceWithJustifications(records, stats, justList) {
@@ -200,5 +200,54 @@ describe("Attendance Parsing & Reconciliation", () => {
 
     assert.strictEqual(records[1].type, "unexcused");
     assert.strictEqual(records[1].justificationStatus, undefined);
+  });
+
+  it("should NOT compute bogus ~2.8% when HTML only lists absences/lates with presenceCount=0", () => {
+    const html = `
+      <table class="decorated">
+        <tr class="line0">
+          <td>2026-09-01 (wt.)</td>
+          <td><a title="Rodzaj: spóźnienie<br>Lekcja: Matematyka<br>Godzina lekcyjna: 1">sp</a></td>
+          <td><a title="Rodzaj: nieobecność<br>Lekcja: Polski<br>Godzina lekcyjna: 2">nb</a></td>
+          <td><a title="Rodzaj: nieobecność uspr.<br>Lekcja: Historia<br>Godzina lekcyjna: 3">u</a></td>
+        </tr>
+      </table>
+    `;
+    const res = parseAttendanceHtml(html);
+    assert.strictEqual(res.stats.presenceCount, 0);
+    assert.strictEqual(res.stats.lateCount, 1);
+    assert.strictEqual(res.stats.absenceCount, 1);
+    assert.strictEqual(res.stats.excusedCount, 1);
+    assert.strictEqual(res.stats.percentage, null);
+  });
+
+  it("should compute accurate stats from Librus Gateway API Attendances + Types", () => {
+    const types = [
+      { Id: 100, Name: "Obecność", Short: "ob", IsPresenceKind: true },
+      { Id: 1, Name: "Nieobecność", Short: "nb", IsPresenceKind: false },
+      { Id: 2, Name: "Spóźnienie", Short: "sp", IsPresenceKind: true },
+      { Id: 3, Name: "Nieobecność uspr.", Short: "u", IsPresenceKind: false },
+      { Id: 4, Name: "Zwolnienie", Short: "zw", IsPresenceKind: false },
+      { Id: 1266, Name: "Wycieczka", Short: "wy", IsPresenceKind: true }
+    ];
+    const attendances = [
+      ...Array.from({ length: 85 }, () => ({ Type: { Id: 100 } })),
+      ...Array.from({ length: 3 }, () => ({ Type: { Id: 1266 } })),
+      ...Array.from({ length: 2 }, () => ({ Type: { Id: 2 } })),
+      ...Array.from({ length: 4 }, () => ({ Type: { Id: 1 } })),
+      ...Array.from({ length: 6 }, () => ({ Type: { Id: 3 } })),
+      ...Array.from({ length: 5 }, () => ({ Type: { Id: 4 } }))
+    ];
+
+    const stats = computeGatewayAttendanceStats(attendances, types);
+    // presenceCount = 85 ob + 3 wy = 88, lateCount = 2, absenceCount = 4, excusedCount = 6, exemptedCount = 5
+    // totalCountable = 88 + 2 + 4 + 6 = 100 (exempted excluded)
+    // percentage = (88 + 2) / 100 = 90.0%
+    assert.strictEqual(stats.presenceCount, 88);
+    assert.strictEqual(stats.lateCount, 2);
+    assert.strictEqual(stats.absenceCount, 4);
+    assert.strictEqual(stats.excusedCount, 6);
+    assert.strictEqual(stats.exemptedCount, 5);
+    assert.strictEqual(stats.percentage, 90.0);
   });
 });

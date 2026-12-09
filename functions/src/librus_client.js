@@ -24,10 +24,10 @@ const sleep = (minMs, maxMs) => new Promise(resolve => {
 
 function deriveLibrusModule(endpoint = "") {
   const ep = endpoint.toLowerCase();
-  if (ep.includes("oauth") || ep.includes("loguj")) return "Autoryzacja";
+  if (ep.includes("oauth") || ep.includes("loguj") || ep.includes("refreshtoken")) return "Autoryzacja";
   if (ep.includes("przegladaj_oceny") || ep.includes("oceny")) return "Oceny";
   if (ep.includes("przegladaj_plan") || ep.includes("plan")) return "Plan lekcji";
-  if (ep.includes("przegladaj_nb") || ep.includes("nieobecn") || ep.includes("eusprawiedliwienia")) return "Frekwencja";
+  if (ep.includes("przegladaj_nb") || ep.includes("nieobecn") || ep.includes("eusprawiedliwienia") || ep.includes("attendances")) return "Frekwencja";
   if (ep.includes("wiadomosci")) return "Wiadomości";
   if (ep.includes("terminarz")) return "Terminarz";
   if (ep.includes("ogloszenia")) return "Ogłoszenia";
@@ -505,9 +505,41 @@ class LibrusClient {
     return { timetable };
   }
 
+  async fetchGatewayAttendanceStats() {
+    await this.client.get("https://synergia.librus.pl/refreshToken");
+    const [attRes, typesRes] = await Promise.all([
+      this.client.get("https://synergia.librus.pl/gateway/api/2.0/Attendances"),
+      this.client.get("https://synergia.librus.pl/gateway/api/2.0/Attendances/Types").catch(() => null)
+    ]);
+    const attendances = attRes?.data?.Attendances;
+    const types = typesRes?.data?.Types || [];
+    return computeGatewayAttendanceStats(attendances, types);
+  }
+
   async fetchAttendance() {
     const res = await this.client.get("https://synergia.librus.pl/przegladaj_nb/uczen");
-    return parseAttendanceHtml(res.data);
+    const htmlData = parseAttendanceHtml(res.data);
+
+    try {
+      const gwStats = await this.fetchGatewayAttendanceStats();
+      if (gwStats && (gwStats.presenceCount > 0 || gwStats.percentage !== null)) {
+        htmlData.stats = {
+          ...htmlData.stats,
+          presenceCount: gwStats.presenceCount,
+          absenceCount: htmlData.records.length > 0 ? htmlData.stats.absenceCount : gwStats.absenceCount,
+          excusedCount: htmlData.records.length > 0 ? htmlData.stats.excusedCount : gwStats.excusedCount,
+          exemptedCount: htmlData.records.length > 0 ? htmlData.stats.exemptedCount : gwStats.exemptedCount,
+          lateCount: htmlData.records.length > 0 ? htmlData.stats.lateCount : gwStats.lateCount,
+          percentage: gwStats.percentage,
+          officialPercentage: gwStats.percentage
+        };
+        console.log("[LibrusClient] Gateway attendance stats:", JSON.stringify(gwStats));
+      }
+    } catch (gwErr) {
+      console.warn("[LibrusClient] Gateway attendance stats unavailable, using HTML fallback:", gwErr.message);
+    }
+
+    return htmlData;
   }
 
   _stripQuotedReplyBody(rawText) {
@@ -1564,8 +1596,10 @@ function parseAttendanceHtml(html) {
 
   // Polish school attendance formula: (presences + lates) / (presences + lates + absences + excused)
   // Exemptions (zw) do not penalize attendance.
+  // Never compute a percentage when presenceCount is 0 (e.g. HTML page only lists absences),
+  // as (0 + lates) / (lates + absences) yields a bogus ~2-5% result.
   const totalCountableHours = finalPresence + finalLate + finalAbsence + finalExcused;
-  const computedPercentage = totalCountableHours > 0
+  const computedPercentage = finalPresence > 0 && totalCountableHours > 0
     ? parseFloat((((finalPresence + finalLate) / totalCountableHours) * 100).toFixed(1))
     : null;
   const officialPercentage = summary.officialPercentage !== null
@@ -1587,10 +1621,84 @@ function parseAttendanceHtml(html) {
   };
 }
 
+function computeGatewayAttendanceStats(attendances, types = []) {
+  if (!Array.isArray(attendances) || attendances.length === 0) {
+    return null;
+  }
+
+  // Default Librus Synergia type metadata as fallback when Attendances/Types is absent
+  const typeMap = new Map([
+    ["1", { short: "nb", name: "nieobecność", isPresenceKind: false }],
+    ["2", { short: "sp", name: "spóźnienie", isPresenceKind: true }],
+    ["3", { short: "u", name: "nieobecność uspr.", isPresenceKind: false }],
+    ["4", { short: "zw", name: "zwolnienie", isPresenceKind: false }],
+    ["100", { short: "ob", name: "obecność", isPresenceKind: true }],
+    ["1266", { short: "wy", name: "wycieczka", isPresenceKind: true }],
+    ["2022", { short: "k", name: "konkurs", isPresenceKind: true }],
+    ["2829", { short: "sz", name: "szkolenie", isPresenceKind: true }]
+  ]);
+
+  if (Array.isArray(types)) {
+    for (const t of types) {
+      if (!t || t.Id == null) continue;
+      typeMap.set(String(t.Id), {
+        short: String(t.Short || t.Shortcut || "").trim().toLowerCase(),
+        name: String(t.Name || "").trim().toLowerCase(),
+        isPresenceKind: Boolean(t.IsPresenceKind)
+      });
+    }
+  }
+
+  let presenceCount = 0;
+  let absenceCount = 0;
+  let excusedCount = 0;
+  let exemptedCount = 0;
+  let lateCount = 0;
+
+  for (const item of attendances) {
+    const rawTypeId = item?.Type?.Id;
+    if (rawTypeId == null) continue;
+    const key = String(rawTypeId);
+    const meta = typeMap.get(key);
+
+    if (!meta) {
+      continue;
+    }
+
+    const { short, name, isPresenceKind } = meta;
+    if (short === "sp" || short === "su" || name.includes("spóźn")) {
+      lateCount++;
+    } else if (short === "zw" || name.includes("zwoln")) {
+      exemptedCount++;
+    } else if (isPresenceKind || short === "ob" || short === "wy" || (!name.includes("nieobecn") && name.includes("obecn"))) {
+      presenceCount++;
+    } else if (short === "u" || short === "unb" || name.includes("uspr")) {
+      excusedCount++;
+    } else {
+      absenceCount++;
+    }
+  }
+
+  const totalCountableHours = presenceCount + lateCount + absenceCount + excusedCount;
+  const percentage = totalCountableHours > 0
+    ? parseFloat((((presenceCount + lateCount) / totalCountableHours) * 100).toFixed(1))
+    : null;
+
+  return {
+    presenceCount,
+    absenceCount,
+    excusedCount,
+    exemptedCount,
+    lateCount,
+    percentage
+  };
+}
+
 module.exports = {
   LibrusClient,
   deriveLibrusModule,
   parseMenGradeValue,
   normalizeStudentGradesData,
-  parseAttendanceHtml
+  parseAttendanceHtml,
+  computeGatewayAttendanceStats
 };

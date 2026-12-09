@@ -111,7 +111,7 @@ class AttendanceSummary {
     if (officialPct != null) {
       physicalPercentage = officialPct.clamp(0.0, 100.0);
       hasData = true;
-    } else if (totalLessons > 0) {
+    } else if (presenceCount > 0 && totalLessons > 0) {
       physicalPercentage =
           (((presenceCount + effectiveLates) / totalLessons) * 100)
               .clamp(0.0, 100.0);
@@ -125,7 +125,7 @@ class AttendanceSummary {
     }
 
     final double settledPercentage;
-    if (totalLessons > 0) {
+    if (presenceCount > 0 && totalLessons > 0) {
       settledPercentage =
           (((presenceCount + effectiveLates + effectiveExcused) /
                       totalLessons) *
