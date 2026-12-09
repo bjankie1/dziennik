@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/utils/school_calendar.dart';
 import '../../../../core/utils/polish_date_formatter.dart';
 import '../../../../domain/models/lesson_slot.dart';
 import '../../../../domain/models/message_thread.dart';
@@ -112,7 +113,7 @@ class DashboardMobileView extends ConsumerWidget {
                         ),
                         const SizedBox(width: 6),
                         Text(
-                          studentAsync.value?.currentWeek ?? 'Tydzień B',
+                          SchoolCalendar.currentSemesterLabel(),
                           style: const TextStyle(
                             color: AppColors.primary,
                             fontWeight: FontWeight.w700,

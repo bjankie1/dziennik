@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/utils/school_calendar.dart';
 import '../../data/repositories/school_repository.dart';
 import '../../data/repositories/firestore_school_repository.dart';
 import '../../domain/models/student_profile.dart';
@@ -446,7 +447,7 @@ final gradesSearchQueryProvider =
 
 class GradesTermNotifier extends Notifier<int> {
   @override
-  int build() => 1; // 1 = Semestr 1, 2 = Semestr 2, 3 = Roczna
+  int build() => SchoolCalendar.currentSemester(); // 1 = Semestr 1, 2 = Semestr 2, 3 = Roczna
 
   void setTerm(int term) => state = term;
 }

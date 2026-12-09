@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/utils/school_calendar.dart';
 import '../../../domain/models/attendance_record.dart';
 import '../../../domain/models/lesson_slot.dart';
 import '../../../domain/models/student_profile.dart';
@@ -314,7 +315,7 @@ class DashboardScreen extends ConsumerWidget {
                           ),
                           const SizedBox(width: 6),
                           Text(
-                            '${student?.currentWeek ?? 'Tydzień A'} • Semestr 1',
+                            SchoolCalendar.currentSemesterBadge(),
                             style: const TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,

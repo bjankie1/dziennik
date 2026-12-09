@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/utils/school_calendar.dart';
 import '../../../domain/models/subject.dart';
 import '../../../domain/models/grade.dart';
 import '../../providers/school_providers.dart';
@@ -129,7 +130,7 @@ class GradesScreen extends ConsumerStatefulWidget {
 }
 
 class _GradesScreenState extends ConsumerState<GradesScreen> {
-  late int _selectedTerm = widget.initialTerm ?? 1; // 1 = Semestr 1, 2 = Semestr 2, 3 = Roczna
+  late int _selectedTerm = widget.initialTerm ?? SchoolCalendar.currentSemester(); // 1 = Semestr 1, 2 = Semestr 2, 3 = Roczna
   final Set<String> _expandedSubjectIds = {'sub_mat', 'sub_pol'}; // default expanded
 
   @override
@@ -223,7 +224,9 @@ class _GradesScreenState extends ConsumerState<GradesScreen> {
                           const Icon(Icons.school_rounded, size: 16, color: AppColors.primary),
                           const SizedBox(width: 6),
                           Text(
-                            'Semestr $term / 2024-2025',
+                            term == 3
+                                ? 'Rok ${SchoolCalendar.currentSchoolYearLabel()}'
+                                : 'Semestr $term • ${SchoolCalendar.currentSchoolYearLabel()}',
                             style: const TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
@@ -375,12 +378,27 @@ class _GradesScreenState extends ConsumerState<GradesScreen> {
                     color: AppColors.surfaceContainerHigh,
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Row(
-                    children: [
-                      _buildDesktopPeriodTab(1, 'Semestr 1 (Trwający)', term),
-                      _buildDesktopPeriodTab(2, 'Semestr 2', term),
-                      _buildDesktopPeriodTab(3, 'Klasyfikacja Roczna', term),
-                    ],
+                  child: Builder(
+                    builder: (_) {
+                      final activeSemester = SchoolCalendar.currentSemester(
+                        subjects: cleanSubjects,
+                      );
+                      return Row(
+                        children: [
+                          _buildDesktopPeriodTab(
+                            1,
+                            activeSemester == 1 ? 'Semestr 1 (Trwający)' : 'Semestr 1',
+                            term,
+                          ),
+                          _buildDesktopPeriodTab(
+                            2,
+                            activeSemester == 2 ? 'Semestr 2 (Trwający)' : 'Semestr 2',
+                            term,
+                          ),
+                          _buildDesktopPeriodTab(3, 'Klasyfikacja Roczna', term),
+                        ],
+                      );
+                    },
                   ),
                 ),
               ],

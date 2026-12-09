@@ -1,10 +1,10 @@
+import '../../../core/utils/school_calendar.dart';
 import '../../../domain/models/attendance_record.dart';
 import '../../../domain/models/attendance_summary.dart';
 import '../../../domain/models/lesson_slot.dart';
 import '../../../domain/models/message_thread.dart';
 import '../../../domain/models/student_profile.dart';
 import '../../../domain/models/teacher_contact.dart';
-import '../../mock/mock_data.dart';
 import '../mock_school_repository.dart';
 import 'firestore_attendance_data_source.dart';
 import 'firestore_grades_data_source.dart';
@@ -64,7 +64,7 @@ class FirestoreScheduleDataSource {
       className: studentMap['className'] ?? '4 k Lic',
       schoolName: studentMap['schoolName'] ??
           'Liceum Ogólnokształcące nr X im. Stefanii Sempołowskiej we Wrocławiu',
-      avatarUrl: MockData.student.avatarUrl,
+      avatarUrl: (studentMap['avatarUrl'] as String?) ?? '',
       attendancePercentage: attPct,
       overallAverage: avg,
       previousPeriodAverage: avg,
@@ -73,7 +73,7 @@ class FirestoreScheduleDataSource {
       unreadMessagesCount: (data['unreadMessagesCount'] as num?)?.toInt() ??
           (data['unreadNotificationsCount'] as num?)?.toInt() ??
           0,
-      currentWeek: 'Tydzień A',
+      currentWeek: SchoolCalendar.currentSemesterLabel(),
       luckyNumber: lucky,
       educator: studentMap['educator'] as String? ?? 'Sobota Łukasz',
       lastSyncTime: SchoolDataCacheManager.parseSyncTime(data['lastSyncTime']) ??
