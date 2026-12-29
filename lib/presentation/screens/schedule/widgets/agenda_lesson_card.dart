@@ -40,6 +40,16 @@ class AgendaLessonCard extends ConsumerWidget {
       stripeColor = AppColors.primary;
     }
 
+    final teacherText = (slot.substituteTeacher ?? slot.teacher).trim();
+    final statusBadge = _buildStatusBadge(
+      isLive: isLive,
+      isCanceled: isCanceled,
+      isCompleted: isCompleted,
+      isSubstituted: isSubstituted,
+      isExam: isExam,
+      minutesLeft: minutesLeft,
+    );
+
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -75,222 +85,127 @@ class AgendaLessonCard extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // Top line: Lesson number, time, room, status pill
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Row(
-                        children: [
-                          Container(
-                            width: 26,
-                            height: 26,
-                            decoration: BoxDecoration(
-                              color: isLive ? AppColors.secondary : const Color(0xFFF1F5F9),
-                              borderRadius: BorderRadius.circular(7),
+                  SizedBox(
+                    width: double.infinity,
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: [
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 26,
+                              height: 26,
+                              decoration: BoxDecoration(
+                                color: isLive ? AppColors.secondary : const Color(0xFFF1F5F9),
+                                borderRadius: BorderRadius.circular(7),
+                              ),
+                              alignment: Alignment.center,
+                              child: Text(
+                                '${slot.lessonNumber}',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                  color: isLive ? Colors.white : AppColors.onSurfaceVariant,
+                                ),
+                              ),
                             ),
-                            alignment: Alignment.center,
-                            child: Text(
-                              '${slot.lessonNumber}',
+                            const SizedBox(width: 8),
+                            Text(
+                              '${slot.startTime} – ${slot.endTime}',
                               style: TextStyle(
                                 fontSize: 12,
-                                fontWeight: FontWeight.w800,
-                                color: isLive ? Colors.white : AppColors.onSurfaceVariant,
+                                fontWeight: FontWeight.w700,
+                                color: isCanceled ? AppColors.outline : AppColors.onSurface,
+                                decoration: isCanceled ? TextDecoration.lineThrough : null,
                               ),
                             ),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            '${slot.startTime} – ${slot.endTime}',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: isCanceled ? AppColors.outline : AppColors.onSurface,
-                              decoration: isCanceled ? TextDecoration.lineThrough : null,
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          const Text('•', style: TextStyle(color: AppColors.outlineVariant)),
-                          const SizedBox(width: 6),
-                          Text(
-                            slot.room,
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: isLive || isSubstituted ? FontWeight.w700 : FontWeight.w500,
-                              color: isLive
-                                  ? AppColors.secondary
-                                  : (isSubstituted ? const Color(0xFFC2410C) : AppColors.onSurfaceVariant),
-                              decoration: isCanceled ? TextDecoration.lineThrough : null,
-                            ),
-                          ),
-                        ],
-                      ),
-
-                      // Right status badge
-                      if (isLive) ...[
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: AppColors.secondaryContainer,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                width: 6,
-                                height: 6,
-                                decoration: const BoxDecoration(
-                                  color: AppColors.secondary,
-                                  shape: BoxShape.circle,
-                                ),
-                              ),
-                              const SizedBox(width: 5),
-                              Text(
-                                'Trwa teraz • Zostało $minutesLeft min',
-                                style: const TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w800,
-                                  color: AppColors.onSecondaryContainer,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ] else if (isCanceled) ...[
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFFEE2E2),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.cancel_outlined, size: 12, color: AppColors.error),
-                              SizedBox(width: 4),
-                              Text(
-                                'Lekcja odwołana',
-                                style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: AppColors.error),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ] else if (slot.attendanceType != null && slot.attendanceType != AttendanceType.present) ...[
-                        _buildAttendanceTopBadge(slot),
-                      ] else if (isCompleted) ...[
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: AppColors.secondaryContainer,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.check_rounded,
-                                size: 12,
-                                color: AppColors.onSecondaryContainer,
-                              ),
-                              SizedBox(width: 4),
-                              Text(
-                                'Zrealizowano',
+                            const SizedBox(width: 6),
+                            const Text('•', style: TextStyle(color: AppColors.outlineVariant)),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                slot.room,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w800,
-                                  color: AppColors.onSecondaryContainer,
+                                  fontSize: 12,
+                                  fontWeight: isLive || isSubstituted ? FontWeight.w700 : FontWeight.w500,
+                                  color: isLive
+                                      ? AppColors.secondary
+                                      : (isSubstituted ? const Color(0xFFC2410C) : AppColors.onSurfaceVariant),
+                                  decoration: isCanceled ? TextDecoration.lineThrough : null,
                                 ),
                               ),
-                            ],
-                          ),
-                        ),
-                      ] else if (isSubstituted) ...[
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFFFEDD5),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.swap_horiz_rounded, size: 12, color: Color(0xFFC2410C)),
-                              SizedBox(width: 4),
-                              Text(
-                                'Zastępstwo',
-                                style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFFC2410C)),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ] else if (isExam) ...[
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: AppColors.primaryFixed,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: AppColors.primary.withValues(alpha: 0.25),
                             ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.assignment_late_rounded,
-                                size: 12,
-                                color: AppColors.primary,
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                slot.eventType ?? 'Sprawdzian',
-                                style: const TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w800,
-                                  color: AppColors.primary,
-                                ),
-                              ),
-                            ],
-                          ),
+                          ],
                         ),
+                        ?statusBadge,
                       ],
-                    ],
+                    ),
                   ),
                   const SizedBox(height: 8),
 
                   // Title & Teacher
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Expanded(
-                        child: Text(
+                  SizedBox(
+                    width: double.infinity,
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 12,
+                      runSpacing: 6,
+                      children: [
+                        Text(
                           slot.subjectName,
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w800,
-                            color: isCanceled ? AppColors.onSurfaceVariant : AppColors.onSurface,
+                            color: isCanceled
+                                ? AppColors.onSurfaceVariant
+                                : AppColors.onSurface,
                             decoration: isCanceled ? TextDecoration.lineThrough : null,
                             decorationColor: AppColors.error,
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.person_outline, size: 14, color: AppColors.onSurfaceVariant),
-                          const SizedBox(width: 4),
-                          Text(
-                            slot.substituteTeacher ?? slot.teacher,
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: isSubstituted ? FontWeight.w700 : FontWeight.w500,
-                              color: isSubstituted ? const Color(0xFFC2410C) : AppColors.onSurfaceVariant,
-                            ),
+                        if (teacherText.isNotEmpty)
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Padding(
+                                padding: EdgeInsets.only(top: 1.5),
+                                child: Icon(
+                                  Icons.person_outline,
+                                  size: 14,
+                                  color: AppColors.onSurfaceVariant,
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              Flexible(
+                                child: Text(
+                                  teacherText,
+                                  maxLines: 3,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: isSubstituted
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
+                                    color: isSubstituted
+                                        ? const Color(0xFFC2410C)
+                                        : AppColors.onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
-                        ],
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
 
                   if (isLive) ...[
@@ -517,7 +432,171 @@ class AgendaLessonCard extends ConsumerWidget {
     );
   }
 
-  Widget _buildAttendanceTopBadge(LessonSlot slot) {
+  Widget? _buildStatusBadge({
+    required bool isLive,
+    required bool isCanceled,
+    required bool isCompleted,
+    required bool isSubstituted,
+    required bool isExam,
+    required int minutesLeft,
+  }) {
+    if (isLive) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        decoration: BoxDecoration(
+          color: AppColors.secondaryContainer,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 6,
+              height: 6,
+              decoration: const BoxDecoration(
+                color: AppColors.secondary,
+                shape: BoxShape.circle,
+              ),
+            ),
+            const SizedBox(width: 5),
+            Flexible(
+              child: Text(
+                'Trwa teraz • Zostało $minutesLeft min',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.onSecondaryContainer,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    if (isCanceled) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFEE2E2),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.cancel_outlined, size: 12, color: AppColors.error),
+            SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                'Lekcja odwołana',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: AppColors.error),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    if (slot.attendanceType != null && slot.attendanceType != AttendanceType.present) {
+      return _buildAttendanceTopBadge(slot);
+    }
+    if (isCompleted) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        decoration: BoxDecoration(
+          color: AppColors.secondaryContainer,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.check_rounded,
+              size: 12,
+              color: AppColors.onSecondaryContainer,
+            ),
+            SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                'Zrealizowano',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.onSecondaryContainer,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    if (isSubstituted) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFFEDD5),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.swap_horiz_rounded, size: 12, color: Color(0xFFC2410C)),
+            SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                'Zastępstwo',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFFC2410C)),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    if (isExam) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        decoration: BoxDecoration(
+          color: AppColors.primaryFixed,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: AppColors.primary.withValues(alpha: 0.25),
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.assignment_late_rounded,
+              size: 12,
+              color: AppColors.primary,
+            ),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                slot.eventType ?? 'Sprawdzian',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.primary,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    return null;
+  }
+
+  Widget? _buildAttendanceTopBadge(LessonSlot slot) {
     final isPending = slot.attendanceJustificationStatus == JustificationStatus.requested;
     if (isPending) {
       return Container(
@@ -532,9 +611,13 @@ class AgendaLessonCard extends ConsumerWidget {
           children: [
             Icon(Icons.hourglass_top_rounded, size: 12, color: Color(0xFFB45309)),
             SizedBox(width: 4),
-            Text(
-              'Oczekuje na weryfikację',
-              style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFFB45309)),
+            Flexible(
+              child: Text(
+                'Oczekuje na weryfikację',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFFB45309)),
+              ),
             ),
           ],
         ),
@@ -573,7 +656,7 @@ class AgendaLessonCard extends ConsumerWidget {
         icon = Icons.access_time_rounded;
         break;
       default:
-        return const SizedBox.shrink();
+        return null;
     }
 
     return Container(
@@ -587,9 +670,13 @@ class AgendaLessonCard extends ConsumerWidget {
         children: [
           Icon(icon, size: 12, color: textColor),
           const SizedBox(width: 4),
-          Text(
-            label,
-            style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: textColor),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: textColor),
+            ),
           ),
         ],
       ),
@@ -676,11 +763,14 @@ class AgendaLessonCard extends ConsumerWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      statusTitle,
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: textColor),
+                    Expanded(
+                      child: Text(
+                        statusTitle,
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: textColor),
+                      ),
                     ),
-                    if (isPending)
+                    if (isPending) ...[
+                      const SizedBox(width: 6),
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                         decoration: BoxDecoration(
@@ -693,6 +783,7 @@ class AgendaLessonCard extends ConsumerWidget {
                           style: TextStyle(fontSize: 8, fontWeight: FontWeight.w800, color: Color(0xFFB45309)),
                         ),
                       ),
+                    ],
                   ],
                 ),
                 const SizedBox(height: 2),

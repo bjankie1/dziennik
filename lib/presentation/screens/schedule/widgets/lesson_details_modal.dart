@@ -256,78 +256,99 @@ class LessonDetailsModal extends ConsumerWidget {
                               'Sala lekcyjna:',
                               style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.onSurfaceVariant),
                             ),
-                            const Spacer(),
-                            if (slot.originalRoom != null) ...[
-                              Text(
-                                slot.originalRoom!,
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  decoration: TextDecoration.lineThrough,
-                                  color: AppColors.outline,
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              const Icon(Icons.arrow_forward, size: 12, color: Color(0xFFC2410C)),
-                              const SizedBox(width: 6),
-                            ],
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                              decoration: BoxDecoration(
-                                color: slot.originalRoom != null ? const Color(0xFFFFEDD5) : AppColors.surfaceContainerLowest,
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(color: AppColors.surfaceContainerHigh),
-                              ),
-                              child: Text(
-                                slot.room,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w800,
-                                  color: slot.originalRoom != null ? const Color(0xFFC2410C) : AppColors.onSurface,
-                                ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Wrap(
+                                alignment: WrapAlignment.end,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                spacing: 6,
+                                runSpacing: 4,
+                                children: [
+                                  if (slot.originalRoom != null) ...[
+                                    Text(
+                                      slot.originalRoom!,
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        decoration: TextDecoration.lineThrough,
+                                        color: AppColors.outline,
+                                      ),
+                                    ),
+                                    const Icon(Icons.arrow_forward, size: 12, color: Color(0xFFC2410C)),
+                                  ],
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                    decoration: BoxDecoration(
+                                      color: slot.originalRoom != null ? const Color(0xFFFFEDD5) : AppColors.surfaceContainerLowest,
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(color: AppColors.surfaceContainerHigh),
+                                    ),
+                                    child: Text(
+                                      slot.room,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w800,
+                                        color: slot.originalRoom != null ? const Color(0xFFC2410C) : AppColors.onSurface,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           ],
                         ),
                         const Divider(height: 16, color: AppColors.surfaceContainerHigh),
                         Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             const Icon(Icons.person_outline, size: 18, color: AppColors.primary),
                             const SizedBox(width: 8),
-                            const Text(
-                              'Nauczyciel:',
-                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.onSurfaceVariant),
+                            const Padding(
+                              padding: EdgeInsets.only(top: 1),
+                              child: Text(
+                                'Nauczyciel:',
+                                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.onSurfaceVariant),
+                              ),
                             ),
-                            const Spacer(),
-                            if (slot.substituteTeacher != null) ...[
-                              Text(
-                                slot.teacher,
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  decoration: TextDecoration.lineThrough,
-                                  color: AppColors.outline,
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              const Icon(Icons.arrow_forward, size: 12, color: Color(0xFFC2410C)),
-                              const SizedBox(width: 6),
-                              Text(
-                                slot.substituteTeacher!,
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w800,
-                                  color: Color(0xFFC2410C),
-                                ),
-                              ),
-                            ] else ...[
-                              Text(
-                                slot.teacher.isNotEmpty ? slot.teacher : 'Brak danych',
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.onSurface,
-                                ),
-                              ),
-                            ],
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: slot.substituteTeacher != null
+                                  ? Wrap(
+                                      alignment: WrapAlignment.end,
+                                      crossAxisAlignment: WrapCrossAlignment.center,
+                                      spacing: 6,
+                                      runSpacing: 2,
+                                      children: [
+                                        Text(
+                                          slot.teacher,
+                                          textAlign: TextAlign.right,
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            decoration: TextDecoration.lineThrough,
+                                            color: AppColors.outline,
+                                          ),
+                                        ),
+                                        const Icon(Icons.arrow_forward, size: 12, color: Color(0xFFC2410C)),
+                                        Text(
+                                          slot.substituteTeacher!,
+                                          textAlign: TextAlign.right,
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w800,
+                                            color: Color(0xFFC2410C),
+                                          ),
+                                        ),
+                                      ],
+                                    )
+                                  : Text(
+                                      slot.teacher.isNotEmpty ? slot.teacher : 'Brak danych',
+                                      textAlign: TextAlign.right,
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.onSurface,
+                                      ),
+                                    ),
+                            ),
                           ],
                         ),
                       ],
