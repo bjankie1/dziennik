@@ -6,10 +6,10 @@ current_phase_name: Raporty tygodniowe (Piątkowy briefing sprawdzianów i planu
 current_plan: Not started
 status: planning
 stopped_at: Phase 29 UI-SPEC approved
-last_updated: "2026-11-09T18:49:33.783Z"
-last_activity: 2026-10-28
+last_updated: "2026-12-29T06:45:14.516Z"
+last_activity: 2026-12-09
 last_activity_desc: Phase 26 complete, transitioned to Phase 19
-state_head: 6e4704c0c2b374552374fd0acf2f53a5f73ec287
+state_head: 50f095e31049ca6c4f107af872e64a1503476a76
 progress:
   total_phases: 18
   completed_phases: 8
@@ -123,13 +123,14 @@ milestone_name: Dostęp Ucznia, Smart Zadania, Kalendarz & Powiadomienia
 | 261125-p38 | Naprawa nieskończonej pętli przeładowań Service Workera i optymalizacja cache dla https://lepsza-szkola.web.app/frekwencja | 2026-11-25 | db03e4a | [261125-p38-strona-https-lepsza-szkola-web-app-frekw](./quick/261125-p38-strona-https-lepsza-szkola-web-app-frekw/) |
 | 261206-hzp | Naprawa liczenia frekwencji w scraperze Librusa (usunięcie stałej 142, parsowanie podsumowania, spóźnienia w liczniku) i ujednolicenie Pulpitu z ekranem Frekwencji | 2026-12-06 | 70f38c1 | [261206-hzp-fix-dashboard-and-librus-attendance-calc](./quick/261206-hzp-fix-dashboard-and-librus-attendance-calc/) |
 | 261209-80a | Naprawa frekwencji 2.8% — pobieranie realnej liczby obecności (`ob`) z Librus Gateway API (`/gateway/api/2.0/Attendances`) i zabezpieczenie przed `presenceCount = 0` | 2026-12-09 | 8ceee20 | [261209-80a-fix-2-8-percent-attendance-bug-when-libr](./quick/261209-80a-fix-2-8-percent-attendance-bug-when-libr/) |
+| 261229-99l | Naprawa psującego się layoutu karty lekcji (lekcja 7) w Planie Lekcji — układ Wrap dla przedmiotu, nauczyciela, paska statusu i modala szczegółów | 2026-12-29 | 50f095e | [261229-99l-naprawa-psuj-cego-si-layoutu-karty-lekcj](./quick/261229-99l-naprawa-psuj-cego-si-layoutu-karty-lekcj/) |
 
 ## Session
 
 **Last session:** 2026-11-09T18:49:33.434Z
 **Stopped at:** Phase 29 UI-SPEC approved
 **Resume file:** .planning/phases/29-chcia-bym-mie-mo-liwo-usprawiedliwiania-nieobecno-ci-w-przys/29-UI-SPEC.md
-Last activity: 2026-12-09 - Completed quick task 261209-80a: Fix 2.8 percent attendance bug when Librus summary not matched
+Last activity: 2026-12-29 - Completed quick task 261229-99l: Naprawa psującego się layoutu karty lekcji (lekcja 7) na ekranie Planu Lekcji
 
 ## Current Position
 
@@ -138,7 +139,7 @@ Current Plan: Not started
 Total Plans in Phase: 1
 Next Phase: 19 (Raporty tygodniowe)
 Status: Phase complete — ready for verification
-Last activity: 2026-12-09 - Completed quick task 261209-80a: Fix 2.8 percent attendance bug when Librus summary not matched
+Last activity: 2026-12-29 - Completed quick task 261229-99l: Naprawa psującego się layoutu karty lekcji (lekcja 7) na ekranie Planu Lekcji
 
 ## Performance Metrics
 
